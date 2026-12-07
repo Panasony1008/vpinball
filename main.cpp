@@ -386,7 +386,13 @@ public:
       m_szTableFileName.clear();
 
       // Default ini path (can be overriden from command line)
-      m_szIniFileName = m_vpinball.m_szMyPrefPath + "VPinballX.ini"s;
+      FILE *f;
+      if ((fopen_s(&f, (m_vpinball.m_szMyPath + "VPinballX.ini").c_str(), "r") == 0) && f)
+      {
+         m_vpinball.m_szMyPrefPath = m_vpinball.m_szMyPath;
+         fclose(f);
+      }
+      m_szIniFileName = m_vpinball.m_szMyPrefPath + "VPinballX.ini";
 
       int nArgs;
       LPSTR *szArglist = CommandLineToArgvA(GetCommandLine(), &nArgs);

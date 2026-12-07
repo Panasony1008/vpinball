@@ -56,7 +56,8 @@ STDMETHODIMP ScriptGlobalTable::EndModal()
 
 STDMETHODIMP ScriptGlobalTable::Nudge(float Angle, float Force)
 {
-   float m_Force = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "DigitalNudge"s, Force);
+   float m_Force = g_pplayer->m_digital_nudge;
+
    if (m_Force != 0)
       Force = m_Force; 
    if (g_pplayer && (!g_pplayer->m_legacyNudge || g_pplayer->m_legacyNudgeTime == 0))
@@ -7001,6 +7002,9 @@ STDMETHODIMP PinTable::PlaySound(BSTR bstr, int loopcount, float volume, float p
 
 RenderProbe *PinTable::GetRenderProbe(const string &szName) const
 {
+   if (m_refraction == 1)
+      return nullptr;
+
    if (szName.empty())
       return nullptr;
 

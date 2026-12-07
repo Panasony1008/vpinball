@@ -678,8 +678,8 @@ void RenderDevice::CreateDevice(int& refreshrate, VideoSyncMode& syncMode, UINT 
       }
       else
          m_scale = VPUTOCM(0.01f) * g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "ScaleRelative"s, 1.0f);
-      if (m_scale < VPUTOCM(0.01f))
-         m_scale = VPUTOCM(0.01f); // Scale factor for VPUnits to Meters
+//    if (m_scale < VPUTOCM(0.01f))
+//        m_scale = VPUTOCM(0.01f); // Scale factor for VPUnits to Meters
       // Initialize VR, this will also override the render buffer size (m_width, m_height) to account for HMD render size and render the 2 eyes simultaneously
       InitVR();
    }
@@ -2022,13 +2022,13 @@ void RenderDevice::GetViewport(ViewPort* p1)
 
 void RenderDevice::SaveVRSettings(Settings& settings) const
 {
-   #ifdef ENABLE_VR
+#ifdef ENABLE_VR
    settings.SaveValue(Settings::PlayerVR, "Slope"s, m_slope);
    settings.SaveValue(Settings::PlayerVR, "Orientation"s, m_orientation);
    settings.SaveValue(Settings::PlayerVR, "TableX"s, m_tablex);
    settings.SaveValue(Settings::PlayerVR, "TableY"s, m_tabley);
    settings.SaveValue(Settings::PlayerVR, "TableZ"s, m_tablez);
-   #endif
+#endif
 }
 
 #ifdef ENABLE_VR
@@ -2052,7 +2052,8 @@ bool RenderDevice::isVRturnedOn()
    {
       vr::EVRInitError VRError = vr::VRInitError_None;
       if (!m_pHMD)
-         m_pHMD = vr::VR_Init(&VRError, vr::VRApplication_Background);
+         //m_pHMD = vr::VR_Init(&VRError, vr::VRApplication_Background);
+	return True;
       if (VRError == vr::VRInitError_None && vr::VRCompositor()) {
          for (uint32_t device = 0; device < vr::k_unMaxTrackedDeviceCount; device++) {
             if ((m_pHMD->GetTrackedDeviceClass(device) == vr::TrackedDeviceClass_HMD)) {
@@ -2188,7 +2189,6 @@ void RenderDevice::InitVR() {
    m_tablex = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TableX"s, 0.0f);
    m_tabley = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TableY"s, 0.0f);
    m_tablez = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TableZ"s, 80.0f);
-
    updateTableMatrix();
 }
 
@@ -2243,16 +2243,16 @@ void RenderDevice::UpdateVRPosition(ModelViewProj& mvp)
 void RenderDevice::tableUp()
 {
    m_tablez += 1.0f;
-   if (m_tablez > 250.0f)
-      m_tablez = 250.0f;
+//if (m_tablez > 250.0f)
+//      m_tablez = 250.0f;
    updateTableMatrix();
 }
 
 void RenderDevice::tableDown()
 {
    m_tablez -= 1.0f;
-   if (m_tablez < 0.0f)
-      m_tablez = 0.0f;
+//if (m_tablez < 0.0f)
+//      m_tablez = 0.0f;
    updateTableMatrix();
 }
 void RenderDevice::tableForward()

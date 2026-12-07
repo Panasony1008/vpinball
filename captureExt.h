@@ -74,42 +74,93 @@ public:
       return dev;
    }
 
-   Output* GetForWindow(HWND wnd)
+   //Pansony BEGIN
+   Output* EnumerateOutputByIndex(UINT targetIndex)
    {
-      HMONITOR monitor = MonitorFromWindow(wnd, MONITOR_DEFAULTTONULL);
-      if (wnd == NULL)
-         return nullptr;
-
-      for (Output* output : m_outputs)
-         if (output->m_OutputDesc.Monitor == monitor)
-            return output;
-
       IDXGIFactory1* factory = nullptr;
       HRESULT hr = CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)(&factory));
       if (FAILED(hr))
-          return nullptr;
+         return nullptr;
 
-      bool found = false;
+      UINT currentOutputIndex = 0;
       UINT adapterIndex = 0;
       Output* out = new Output();
+      bool found = false;
+
       while (!found && factory->EnumAdapters1(adapterIndex, &out->m_Adapter) != DXGI_ERROR_NOT_FOUND)
       {
          UINT outputIndex = 0;
          while (!found && out->m_Adapter->EnumOutputs(outputIndex, &out->m_Output) != DXGI_ERROR_NOT_FOUND)
          {
-         if (out->m_Output)
-         {
-            hr = out->m_Output->GetDesc(&out->m_OutputDesc);
-            if (hr == S_OK && out->m_OutputDesc.Monitor == monitor)
+            if (out->m_Output)
             {
-               if (adapterIndex > 0)
-                  PLOGI << "DXGI output was found on another adapter than the desktop's one";
-               found = true;
-            }
-            else
+               hr = out->m_Output->GetDesc(&out->m_OutputDesc);
+               if (hr == S_OK)
+               {
+                  if (currentOutputIndex == targetIndex)
+                  {
+                     found = true;
+                     break;
+                  }
+                  currentOutputIndex++;
+               }
                SAFE_RELEASE(out->m_Output);
+            }
+            outputIndex++;
          }
-         outputIndex++;
+         if (!found)
+         {
+            SAFE_RELEASE(out->m_Adapter);
+            adapterIndex++;
+         }
+      }
+      SAFE_RELEASE(factory);
+      if (!found)
+      {
+         delete out;
+         return nullptr;
+      }
+      out->m_Output->QueryInterface(__uuidof(IDXGIOutput1), (void**)&out->m_Output1);
+      return out;
+   }
+   Output* GetByIndex(UINT targetIndex)
+   {
+      // ★ 追加：メンバ変数のキャッシュからすでに取得済みかチェック
+      if (m_indexCache.find(targetIndex) != m_indexCache.end())
+      {
+         return m_indexCache[targetIndex];
+      }
+
+      IDXGIFactory1* factory = nullptr;
+      HRESULT hr = CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)(&factory));
+      if (FAILED(hr))
+         return nullptr;
+
+      UINT currentOutputIndex = 0;
+      UINT adapterIndex = 0;
+      Output* out = new Output();
+      bool found = false;
+
+      while (!found && factory->EnumAdapters1(adapterIndex, &out->m_Adapter) != DXGI_ERROR_NOT_FOUND)
+      {
+         UINT outputIndex = 0;
+         while (!found && out->m_Adapter->EnumOutputs(outputIndex, &out->m_Output) != DXGI_ERROR_NOT_FOUND)
+         {
+            if (out->m_Output)
+            {
+               hr = out->m_Output->GetDesc(&out->m_OutputDesc);
+               if (hr == S_OK)
+               {
+                  if (currentOutputIndex == targetIndex)
+                  {
+                     found = true;
+                     break;
+                  }
+                  currentOutputIndex++;
+               }
+               SAFE_RELEASE(out->m_Output);
+            }
+            outputIndex++;
          }
          if (!found)
          {
@@ -121,24 +172,102 @@ public:
 
       if (!found)
       {
-         PLOGE << "Failed to create find DXGI output for the requested window";
+         PLOGE << "Failed to find DXGI output for index " << targetIndex;
          delete out;
          return nullptr;
       }
 
-      // Query later API version of the interface to have access to duplication methods
       out->m_Output->QueryInterface(__uuidof(IDXGIOutput1), (void**)&out->m_Output1);
-      //out->m_Output->QueryInterface(__uuidof(IDXGIOutput5), (void**)&out->m_Output5);
+
+      Output* finalOutput = out;
+      for (Output* existing : m_outputs)
+      {
+         if (existing->m_OutputDesc.Monitor == out->m_OutputDesc.Monitor)
+         {
+            delete out;
+            finalOutput = existing;
+            break;
+         }
+      }
+
+      if (finalOutput == out)
+      {
+         m_outputs.push_back(out);
+         PLOGI << "DXGI output was created for index " << targetIndex << " ('" << out->m_OutputDesc.DeviceName << "')";
+      }
+
+      // ★ 追加：メンバ変数のキャッシュに登録
+      m_indexCache[targetIndex] = finalOutput;
+      return finalOutput;
+   }
+
+   Output* GetForWindow(HWND wnd)
+   {
+      if (wnd == NULL)
+         return nullptr;
+      HMONITOR monitor = MonitorFromWindow(wnd, MONITOR_DEFAULTTONULL);
+      if (monitor == NULL)
+         return nullptr;
+      for (Output* output : m_outputs)
+      {
+         if (output->m_OutputDesc.Monitor == monitor)
+            return output;
+      }
+      IDXGIFactory1* factory = nullptr;
+      HRESULT hr = CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)(&factory));
+      if (FAILED(hr))
+         return nullptr;
+
+      bool found = false;
+      UINT adapterIndex = 0;
+      Output* out = new Output();
+      while (!found && factory->EnumAdapters1(adapterIndex, &out->m_Adapter) != DXGI_ERROR_NOT_FOUND)
+      {
+         UINT outputIndex = 0;
+         while (!found && out->m_Adapter->EnumOutputs(outputIndex, &out->m_Output) != DXGI_ERROR_NOT_FOUND)
+         {
+            if (out->m_Output)
+            {
+               hr = out->m_Output->GetDesc(&out->m_OutputDesc);
+               if (hr == S_OK && out->m_OutputDesc.Monitor == monitor)
+               {
+                  found = true;
+               }
+               else
+               {
+                  SAFE_RELEASE(out->m_Output);
+               }
+            }
+            outputIndex++;
+         }
+         if (!found)
+         {
+            SAFE_RELEASE(out->m_Adapter);
+            adapterIndex++;
+         }
+      }
+      SAFE_RELEASE(factory);
+
+      if (!found)
+      {
+         PLOGE << "Failed to find DXGI output for the requested window";
+         delete out;
+         return nullptr;
+      }
+
+      out->m_Output->QueryInterface(__uuidof(IDXGIOutput1), (void**)&out->m_Output1);
 
       m_outputs.push_back(out);
-      PLOGI << "DXGI output was created for output '" << out->m_OutputDesc.DeviceName << "' on adapter #" << adapterIndex;
+      PLOGI << "DXGI output was created for window on device '" << out->m_OutputDesc.DeviceName << "'";
       return out;
    }
 
    void ReleaseAll()
    {
+      m_indexCache.clear();
       for (Output* out : m_outputs)
       {
+         SAFE_RELEASE(out->m_Output1);
          SAFE_RELEASE(out->m_Output);
          SAFE_RELEASE(out->m_Adapter);
          delete out;
@@ -156,13 +285,10 @@ public:
 private:
    vector<Output*> m_outputs;
    vector<Device*> m_devices;
+   std::unordered_map<UINT, Output*> m_indexCache;
 };
 
 extern DXGIRegistry g_DXGIRegistry;
-
-
-
-
 
 class ExtCaptureManager
 {

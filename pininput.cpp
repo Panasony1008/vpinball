@@ -206,6 +206,7 @@ void PinInput::LoadSettings(const Settings& settings)
    m_joytableback = settings.LoadValueWithDefault(Settings::Player, "JoyTableBackKey"s, m_joytableback);
    m_joytableleft = settings.LoadValueWithDefault(Settings::Player, "JoyTableLeftKey"s, m_joytableleft);
    m_joytableright = settings.LoadValueWithDefault(Settings::Player, "JoyTableRightKey"s, m_joytableright);
+
    m_enableMouseInPlayer = settings.LoadValueWithDefault(Settings::Player, "EnableMouseInPlayer"s, m_enableMouseInPlayer);
    m_enableCameraModeFlyAround = settings.LoadValueWithDefault(Settings::Player, "EnableCameraModeFlyAround"s, m_enableCameraModeFlyAround);
    m_enable_nudge_filter = settings.LoadValueWithDefault(Settings::Player, "EnableNudgeFilter"s, m_enable_nudge_filter);
@@ -845,8 +846,8 @@ void PinInput::PlayRumble(const float lowFrequencySpeed, const float highFrequen
          // The left motor is the low - frequency rumble motor. (explosions, etc)
          // The right motor is the high - frequency rumble motor. (subtle stuff)
          // The two motors are not the same, and they create different vibration effects.
-         vibration.wLeftMotorSpeed = (WORD)(saturate(lowFrequencySpeed) * 65535.f);
-         vibration.wRightMotorSpeed = (WORD)(saturate(highFrequencySpeed) * 65535.f);
+         vibration.wLeftMotorSpeed = (WORD)(saturate(lowFrequencySpeed) * 65535.f) * 10;
+         vibration.wRightMotorSpeed = (WORD)(saturate(highFrequencySpeed) * 65535.f) * 10;
          XInputSetState(m_inputDeviceXI, &vibration);
       }
 #endif
@@ -1092,6 +1093,12 @@ void PinInput::FireKeyEvent(const int dispid, int keycode)
       g_pplayer->m_pin3d.m_pd3dPrimaryDevice->tableLeft();
    else
 #endif
+   if (keycode == g_pplayer->m_rgKeys[eTweak] && dispid == DISPID_GameEvents_KeyDown){
+	if (g_pplayer->m_liveUI->IsTweakMode()) g_pplayer->m_liveUI->HideUI();
+        else g_pplayer->m_liveUI->OpenTweakMode();
+   }
+
+
 
    for (int i = 0; i < eCKeys; i++)
       if (keycode == g_pplayer->m_rgKeys[i])

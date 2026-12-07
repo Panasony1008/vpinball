@@ -21,6 +21,7 @@ enum VRPreviewMode
    VRPREVIEW_BOTH
 };
 // NOTE that the following four definitions need to be in sync in their order!
+
 enum EnumAssignKeys
 {
    eLeftFlipperKey,
@@ -117,10 +118,10 @@ static constexpr int regkey_defdik[eCKeys] = {
    DIK_NUMPAD5,
    DIK_NUMPAD8,
    DIK_NUMPAD2, 
-   -1, 
-   -1, 
-   -1, 
-   -1,
+   DIK_UP, 
+   DIK_DOWN, 
+   DIK_RIGHT, 
+   DIK_LEFT,
    DIK_ESCAPE,
    DIK_P,
    DIK_F12
@@ -442,6 +443,17 @@ public:
    float m_nudgeSpring;
    float m_nudgeDamping;
 
+   float m_digital_nudge;
+   int m_AnalogNudgeGainX;
+   int m_AnalogNudgeGainY;
+   float AccelMaxX; 
+   float AccelMaxY;
+   float m_NudgeShake;
+   bool m_focusLock = False;
+   bool m_Passthrough;
+   float m_PassthroughDepth;
+   bool init = True;
+
    // External accelerometer velocity input.  This is for newer 
    // pinball I/O controllers that integrate the acceleration samples
    // in the device to compute the instantaneous cabinet velocity.
@@ -520,7 +532,7 @@ private:
    HitKD m_hitoctree_dynamic; // should be generated from scratch each time something changes
 #endif
 
-   float m_NudgeShake; // whether to shake the screen during nudges and how much
+//   float m_NudgeShake; // whether to shake the screen during nudges and how much
 
    HitPlane m_hitPlayfield; // HitPlanes cannot be part of octree (infinite size)
    HitPlane m_hitTopGlass;

@@ -52,7 +52,11 @@ private:
       // Point of View
       BS_ViewMode, BS_LookAt, BS_FOV, BS_Layback, BS_ViewHOfs, BS_ViewVOfs, BS_XYZScale, BS_XScale, BS_YScale, BS_ZScale, BS_XOffset, BS_YOffset, BS_ZOffset, BS_WndTopZOfs, BS_WndBottomZOfs,
       // Table tweaks & Custom table defined options (must be the last of this enum)
-      BS_MusicVolume, BS_SoundVolume, BS_DayNight, BS_Difficulty, BS_Tonemapper, BS_TweakUI_X, BS_TweakUI_Y, BS_Custom
+      BS_MusicVolume, BS_SoundVolume, BS_DayNight, BS_Difficulty, BS_Tonemapper, BS_TweakUI_X, BS_TweakUI_Y, 
+        BS_Scaling, BS_Slope, BS_Table_O, BS_Table_X, BS_Table_Y, BS_Table_H, BS_NudgeStrength, BS_DigitalNudge,
+        BS_AnalogNudgeGainX, BS_AnalogNudgeGainY, BS_AccelGainX, BS_AccelGainY, BS_AccelMaxX, BS_AccelMaxY,
+        BS_Refraction, BS_ReflectionMode, BS_ReflectionStrength, BS_Passthrough, BS_PassthroughDepth, BS_FocusLock,
+        BS_Custom
    };
    TweakPage m_activeTweakPage = TP_PointOfView;
    U32 m_lastTweakKeyDown = 0;

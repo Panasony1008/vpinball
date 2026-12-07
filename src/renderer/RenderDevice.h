@@ -201,26 +201,25 @@ public:
    void tableRight();
    void tableLeft();
    void updateTableMatrix(float x, float y, float z);
+
    void updateTableMatrix();
    static bool isVRinstalled();
    static bool isVRturnedOn();
    static void turnVROff();
 
    float m_scale = 1.0f;
+   float m_slope, m_orientation, m_tablex, m_tabley, m_tablez;
 
 private:
    static vr::IVRSystem* m_pHMD;
-   float m_slope, m_orientation, m_tablex, m_tabley, m_tablez;
    vr::TrackedDevicePose_t m_hmdPosition;
    Matrix3D m_vrMatProj[2];
    Matrix3D m_tableWorld;
    vr::TrackedDevicePose_t* m_rTrackedDevicePose;
-
 public:
 #endif
 
    bool DepthBufferReadBackAvailable();
-
    void SetClipPlane(const vec4 &plane);
 
    // RenderState used in submitted render command

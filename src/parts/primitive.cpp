@@ -1312,8 +1312,9 @@ void Primitive::Render(const unsigned int renderMask)
    if (m_d.m_addBlend && (m_d.m_color == 0 || alpha == 0.f))
       return;
 
-   // Request probes before setting up state since this can trigger a renderprobe update which modifies the render state
-   RenderProbe * const refraction_probe = m_ptable->GetRenderProbe(m_d.m_szRefractionProbe);
+  // Request probes before setting up state since this can trigger a renderprobe update which modifies the render state
+  // RenderProbe * const refraction_probe = m_ptable->GetRenderProbe(m_d.m_szRefractionProbe);
+   RenderProbe *const refraction_probe = (m_ptable->m_refraction == 2) ? nullptr : m_ptable->GetRenderProbe(m_d.m_szRefractionProbe);
    RenderTarget *const refractions = refraction_probe ? refraction_probe->Render(renderMask) : nullptr;
 
    m_rd->ResetRenderState();

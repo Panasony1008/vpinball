@@ -66,6 +66,17 @@ Player::Player(PinTable *const editor_table, PinTable *const live_table, const i
    m_pininput.LoadSettings(m_ptable->m_settings);
    m_disableStaticPrepass = playMode != 0;
 
+   if (init)
+   {
+      m_digital_nudge = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "DigitalNudge"s, 0.0f);
+      m_AnalogNudgeGainX = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "AnalogNudgeGainX"s, 100);
+      m_AnalogNudgeGainY = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "AnalogNudgeGainY"s, 100);
+      AccelMaxX = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "PBWAccelMaxX"s, 100);
+      AccelMaxY = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "PBWAccelMaxY"s, 100);
+      m_ptable->m_refraction = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "Performance"s, 0);
+      m_Passthrough = m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "UsePassthroughColor"s, False);
+      m_PassthroughDepth = m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "PassthroughDepth"s, 0.0f);
+   }
 #if !(defined(_M_IX86) || defined(_M_X64) || defined(_M_AMD64) || defined(__i386__) || defined(__i386) || defined(__i486__) || defined(__i486) || defined(i386) || defined(__ia64__) || defined(__x86_64__))
  #pragma message("Warning: No CPU float ignore denorm implemented")
 #else
@@ -127,7 +138,8 @@ Player::Player(PinTable *const editor_table, PinTable *const live_table, const i
    const int vrDetectionMode = m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "AskToTurnOn"s, 0);
    bool useVR = vrDetectionMode == 2 /* VR Disabled */  ? false : RenderDevice::isVRinstalled();
    if (useVR && (vrDetectionMode == 1 /* VR Autodetect => ask to turn on and adapt accordingly */) && !RenderDevice::isVRturnedOn())
-      useVR = g_pvp->MessageBox("VR headset detected but SteamVR is not running.\n\nTurn VR on?", "VR Headset Detected", MB_YESNO) == IDYES;
+    //useVR = g_pvp->MessageBox("VR headset detected but SteamVR is not running.\n\nTurn VR on?", "VR Headset Detected", MB_YESNO) == IDYES;
+	useVR = false;
    m_capExtDMD = useVR && m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "CaptureExternalDMD"s, false);
    m_capPUP = useVR && m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "CapturePUP"s, false);
 #else
@@ -1461,7 +1473,9 @@ HRESULT Player::Init()
    //   u'' = -k u - c u'
    // with a spring constant k and a damping coefficient c.
    // See http://en.wikipedia.org/wiki/Damping#Linear_damping
+ 
    float nudgeTime = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "NudgeTime"s, m_ptable->m_nudgeTime);
+  
    if (nudgeTime == 0) nudgeTime = m_ptable->m_nudgeTime;
    constexpr float dampingRatio = 0.5f; // zeta
 
@@ -3042,9 +3056,6 @@ void Player::UpdatePhysics()
       m_tableVelDelta = m_tableVel - m_tableVelOld;
       m_tableVelOld = m_tableVel;
 
-      int m_AnalogNudgGainX = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "AnalogNudgeGainX"s, 100);
-      int m_AnalogNudgGainY = m_ptable->m_settings.LoadValueWithDefault(Settings::Player, "AnalogNudgeGainY"s, 100);
-
       // apply the external accelerometer-based nudge velocity input (which is
       // a separate input from the traditional acceleration input)
       m_tableVelDelta += m_accelVel - m_accelVelOld;
@@ -3072,7 +3083,7 @@ void Player::UpdatePhysics()
              {
                 if (GetNudgeX() != 0 || GetNudgeY() != 0)
                 {
-                   m_pin3d.m_pd3dPrimaryDevice->updateTableMatrix(m_NudgeShake * m_AnalogNudgGainX * GetNudgeX(), m_NudgeShake * -m_AnalogNudgGainY * GetNudgeY(), 0);
+                   m_pin3d.m_pd3dPrimaryDevice->updateTableMatrix(m_NudgeShake * m_AnalogNudgeGainX * GetNudgeX(), m_NudgeShake * -m_AnalogNudgeGainY * GetNudgeY(), 0);
                 }
                 else
                 {
@@ -3095,7 +3106,7 @@ void Player::UpdatePhysics()
               {
                  if (GetNudgeX() != 0 || GetNudgeY() != 0)
                  {
-                    m_pin3d.m_pd3dPrimaryDevice->updateTableMatrix(m_NudgeShake * m_AnalogNudgGainX * GetNudgeX(), m_NudgeShake * -m_AnalogNudgGainY * GetNudgeY(), 0);
+                    m_pin3d.m_pd3dPrimaryDevice->updateTableMatrix(m_NudgeShake * m_AnalogNudgeGainX * GetNudgeX(), m_NudgeShake * -m_AnalogNudgeGainY * GetNudgeY(), 0);
                  }
                  else
                  {
@@ -3594,7 +3605,21 @@ void Player::PrepareVideoBuffers()
       m_pin3d.m_gpu_profiler.Timestamp(GTS_AO);
 
    // Perform color grade LUT / dither / tonemapping, also applying bloom and AO
+
    {
+      if (init)
+      {
+         if (m_stereo3D == STEREO_VR)
+         {
+            m_pin3d.m_pd3dPrimaryDevice->FBShader->SetFloat(SHADER_u_PassthroughDepth, 1.0 - m_PassthroughDepth / 10);
+            if (!m_Passthrough)
+               m_pin3d.m_pd3dPrimaryDevice->FBShader->SetFloat(SHADER_u_PassthroughDepth, 2.0);
+         }
+         else
+            m_Passthrough = false;
+      }
+       init = false;
+
       // switch to output buffer (main output frame buffer, or a temporary one for postprocessing)
       if (SMAA || DLAA || NFAA || FXAA1 || FXAA2 || FXAA3 || sharpen || stereo || useUpscaler)
          outputRT = m_pin3d.m_pd3dPrimaryDevice->GetPostProcessRenderTarget1();
@@ -3796,9 +3821,9 @@ void Player::PrepareVideoBuffers()
       m_pin3d.m_pd3dPrimaryDevice->DrawFullscreenTexturedQuad(m_pin3d.m_pd3dPrimaryDevice->FBShader);
       renderedRT = outputRT;
    }
-
+   
    // Performs sharpening
-   if (sharpen)
+   if (sharpen && !m_Passthrough)
    {
       assert(renderedRT != m_pin3d.m_pd3dPrimaryDevice->GetOutputBackBuffer()); // At this point, renderedRT may be PP1, PP2 or backbuffer
       outputRT = stereo || useUpscaler ? m_pin3d.m_pd3dPrimaryDevice->GetPostProcessRenderTarget(renderedRT) : m_pin3d.m_pd3dPrimaryDevice->GetOutputBackBuffer();
@@ -4451,7 +4476,8 @@ bool Player::FinishFrame()
       const HWND hVPMWnd = FindWindow("MAME", nullptr);
       if (hVPMWnd != nullptr)
       {
-         if (::IsWindowVisible(hVPMWnd))
+//  if (::IsWindowVisible(hVPMWnd))
+	if (False)
          {
             ::SetWindowPos(
                hVPMWnd, HWND_TOPMOST, 0, 0, 0, 0, (SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE)); // in some strange cases the VPinMAME window is not on top, so enforce it
@@ -4459,7 +4485,17 @@ bool Player::FinishFrame()
          }
       }
    }
-
+    if ((m_stereo3D == STEREO_VR) && (m_overall_frames < 240 || m_focusLock))
+   {
+      const HWND hVPMWnd = FindWindow("SDL_app", "Visual Pinball Player");
+      if (hVPMWnd != nullptr)
+      {
+         if (::IsWindowVisible(hVPMWnd))
+         {
+            ::SetForegroundWindow(hVPMWnd);  
+         }
+      }
+   }
    return false;
 }
 

@@ -875,7 +875,10 @@ void LiveUI::Render()
 #endif
 }
 
-static int m_VRTweakUI_X, m_VRTweakUI_Y;
+static int m_VRTweakUI_X, m_VRTweakUI_Y, m_ReflectionMode;
+static RenderProbe::ReflectionMode m_ReflectionMode_init;
+static float m_ReflectionStrength_init;
+
 void LiveUI::Render(int LR)
 {
    ImGui::Render();
@@ -1140,6 +1143,9 @@ void LiveUI::OpenTweakMode()
    m_activeTweakIndex = 0;
    m_VRTweakUI_X = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TweakUI_X"s, 450);
    m_VRTweakUI_Y = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TweakUI_Y"s, 300);
+   m_ReflectionMode_init = m_player->m_maxReflectionMode;
+   m_ReflectionMode = m_ReflectionMode_init * 10;
+   m_ReflectionStrength_init = m_player->m_ptable->m_playfieldReflectionStrength;
    UpdateTweakPage();
 }
 
@@ -1172,6 +1178,26 @@ void LiveUI::UpdateTweakPage()
    {
       m_tweakPageOptions.push_back(BS_TweakUI_X);
       m_tweakPageOptions.push_back(BS_TweakUI_Y);
+      m_tweakPageOptions.push_back(BS_Scaling);
+      m_tweakPageOptions.push_back(BS_Slope);
+      m_tweakPageOptions.push_back(BS_Table_O);
+      m_tweakPageOptions.push_back(BS_Table_X);
+      m_tweakPageOptions.push_back(BS_Table_Y);
+      m_tweakPageOptions.push_back(BS_Table_H);
+      m_tweakPageOptions.push_back(BS_NudgeStrength);
+      m_tweakPageOptions.push_back(BS_DigitalNudge);
+      m_tweakPageOptions.push_back(BS_AnalogNudgeGainX);
+      m_tweakPageOptions.push_back(BS_AnalogNudgeGainY);
+      m_tweakPageOptions.push_back(BS_AccelGainX);
+      m_tweakPageOptions.push_back(BS_AccelGainY);
+      m_tweakPageOptions.push_back(BS_AccelMaxX);
+      m_tweakPageOptions.push_back(BS_AccelMaxY);
+      m_tweakPageOptions.push_back(BS_Refraction);
+      m_tweakPageOptions.push_back(BS_ReflectionMode);
+      m_tweakPageOptions.push_back(BS_ReflectionStrength);
+      m_tweakPageOptions.push_back(BS_Passthrough);
+      m_tweakPageOptions.push_back(BS_PassthroughDepth);
+      m_tweakPageOptions.push_back(BS_FocusLock);
       break;
    }
    case TP_Info:
@@ -1374,15 +1400,145 @@ void LiveUI::OnTweakModeEvent(const int keyEvent, const int keycode)
       case BS_TweakUI_X:
       {
          m_VRTweakUI_X = clamp(m_VRTweakUI_X + (int)step, -3000, 3000);
-         m_live_table->FireKeyEvent(DISPID_GameEvents_OptionEvent, 1 /* table option changed event */);
          break;
       }
       case BS_TweakUI_Y:
       {
          m_VRTweakUI_Y = clamp(m_VRTweakUI_Y + (int)step, -3000, 3000);
-         m_live_table->FireKeyEvent(DISPID_GameEvents_OptionEvent, 1 /* table option changed event */);
          break;
       }
+#ifdef ENABLE_VR
+
+      case BS_Scaling:
+      {
+         m_player->m_pin3d.m_pd3dPrimaryDevice->m_scale = clamp(m_player->m_pin3d.m_pd3dPrimaryDevice->m_scale + incSpeed * 0.00001f, 0.f, 3000.f);
+         m_player->m_pin3d.m_pd3dPrimaryDevice->InitVR();
+         m_player->m_pin3d.m_pd3dPrimaryDevice->recenterTable();
+         break;
+      }
+      case BS_Slope:
+      {
+         m_player->m_pin3d.m_pd3dPrimaryDevice->m_slope = clamp(m_player->m_pin3d.m_pd3dPrimaryDevice->m_slope + incSpeed , -3000.f, 3000.f);
+         break;
+      }
+      case BS_Table_O:
+      {
+         m_player->m_pin3d.m_pd3dPrimaryDevice->m_orientation = clamp(m_player->m_pin3d.m_pd3dPrimaryDevice->m_orientation + incSpeed , -3000.f, 3000.f);
+         break;
+      }
+      case BS_Table_X:
+      {
+         m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablex = clamp(m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablex + incSpeed , -3000.f, 3000.f);
+         break;
+      }
+      case BS_Table_Y:
+      {
+         m_player->m_pin3d.m_pd3dPrimaryDevice->m_tabley = clamp(m_player->m_pin3d.m_pd3dPrimaryDevice->m_tabley + incSpeed , -3000.f, 3000.f);
+         break;
+      }
+      case BS_Table_H:
+      {
+         m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablez = clamp(m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablez + incSpeed , -3000.f, 3000.f);
+         break;
+      }
+      case BS_NudgeStrength:
+      {
+         m_player->m_NudgeShake = clamp(m_player->m_NudgeShake + incSpeed / 10000, 0.f, 1.f);
+         break;
+      }
+      case BS_DigitalNudge:
+      {
+         m_player->m_digital_nudge = clamp(m_player->m_digital_nudge + incSpeed, 0.f, 100.f);
+         break;
+      }
+      case BS_AnalogNudgeGainX:
+      {
+         m_player->m_AnalogNudgeGainX = m_player->m_AnalogNudgeGainX + (int) (incSpeed * 100);
+         break;
+      }
+      case BS_AnalogNudgeGainY:
+      {
+         m_player->m_AnalogNudgeGainY = m_player->m_AnalogNudgeGainY + (int) (incSpeed * 100);
+         break;
+      }
+      case BS_AccelGainX:
+      {
+         m_player->m_ptable->m_tblAccelAmp.x = m_player->m_ptable->m_tblAccelAmp.x + incSpeed/10;
+         break;
+      }
+      case BS_AccelGainY:
+      {
+         m_player->m_ptable->m_tblAccelAmp.y = m_player->m_ptable->m_tblAccelAmp.y + incSpeed/10;
+         break;
+      }
+      case BS_AccelMaxX:
+      {
+         m_player->AccelMaxX = clamp(m_player->AccelMaxX + incSpeed, 0.f, 100.f);
+         m_player->m_ptable->m_tblAccelMax.x = (int) m_player->AccelMaxX * JOYRANGEMX / 100;
+         break;
+      }
+      case BS_AccelMaxY:
+      {
+         m_player->AccelMaxY = clamp(m_player->AccelMaxY + incSpeed, 0.f, 100.f);
+         m_player->m_ptable->m_tblAccelMax.y = (int) m_player->AccelMaxY * JOYRANGEMX / 100;
+         break;
+      case BS_Refraction:
+      {
+         if (keyEvent == 1)
+         {
+            m_player->m_ptable->m_refraction = clamp(m_player->m_ptable->m_refraction + (int)step, 0, 2);
+         }
+         break;
+      }
+      case BS_ReflectionMode:
+      {
+         m_ReflectionMode = clamp(m_ReflectionMode + (int)step, 0, 50);
+         m_player->m_maxReflectionMode = (RenderProbe::ReflectionMode)(int)(m_ReflectionMode / 10); 
+         break;
+      }
+      case BS_ReflectionStrength:
+      {
+         m_player->m_ptable->m_playfieldReflectionStrength = clamp(m_player->m_ptable->m_playfieldReflectionStrength + incSpeed/100, 0.f, 1.f);
+         break;
+      }
+      case BS_Passthrough:
+      {
+         if (keyEvent == 1)
+         {
+            m_player->m_Passthrough = !(m_player->m_Passthrough);
+         
+            if (m_player->m_Passthrough)
+            {
+               m_player->m_pin3d.m_pd3dPrimaryDevice->FBShader->SetFloat(SHADER_u_PassthroughDepth, 1.0 - m_player->m_PassthroughDepth / 10);
+            }else{
+               m_player->m_pin3d.m_pd3dPrimaryDevice->FBShader->SetFloat(SHADER_u_PassthroughDepth, 2.0);
+            }
+         }
+         break;
+      }
+      case BS_PassthroughDepth:
+      {
+         m_player->m_PassthroughDepth = clamp(m_player->m_PassthroughDepth + incSpeed / 100, 0.f, 1.f);
+
+         if (m_player->m_Passthrough)
+         {
+            m_player->m_pin3d.m_pd3dPrimaryDevice->FBShader->SetFloat(SHADER_u_PassthroughDepth, 1.0 - m_player->m_PassthroughDepth / 10);
+         }else{
+            m_player->m_pin3d.m_pd3dPrimaryDevice->FBShader->SetFloat(SHADER_u_PassthroughDepth, 2.0);
+         }
+         break;
+      }
+      case BS_FocusLock:
+      {
+         if (keyEvent == 1)
+         {
+            m_player->m_focusLock = !(m_player->m_focusLock);
+         }
+         break;
+      }
+   }
+
+#endif
       default:
          if (activeTweakSetting >= BS_Custom && activeTweakSetting - BS_Custom < (int) table->m_settings.GetSettings().size())
          {
@@ -1504,11 +1660,65 @@ void LiveUI::OnTweakModeEvent(const int keyEvent, const int keycode)
          else if (m_activeTweakPage == TP_VRTweakUI)
          {
             if (m_tweakState[BS_TweakUI_X] == 1)
-               g_pvp->m_settings.SaveValue(Settings::PlayerVR, "TweakUI_X"s, m_VRTweakUI_X);
+                g_pvp->m_settings.SaveValue(Settings::PlayerVR, "TweakUI_X"s, m_VRTweakUI_X);
             m_tweakState[BS_TweakUI_X] = 0;
             if (m_tweakState[BS_TweakUI_Y] == 1)
-               g_pvp->m_settings.SaveValue(Settings::PlayerVR, "TweakUI_Y"s, m_VRTweakUI_Y);
+                g_pvp->m_settings.SaveValue(Settings::PlayerVR, "TweakUI_Y"s, m_VRTweakUI_Y);
             m_tweakState[BS_TweakUI_Y] = 0;
+            #ifdef ENABLE_VR
+
+            if (m_tweakState[BS_Slope] == 1||m_tweakState[BS_Table_O] == 1||m_tweakState[BS_Table_X] == 1||m_tweakState[BS_Table_Y] == 1||m_tweakState[BS_Table_H] == 1||m_tweakState[BS_Scaling] == 1){
+            	m_table->m_settings.SaveValue(Settings::PlayerVR, "Slope"s, m_player->m_pin3d.m_pd3dPrimaryDevice->m_slope);
+            	m_table->m_settings.SaveValue(Settings::PlayerVR, "Orientation"s, m_player->m_pin3d.m_pd3dPrimaryDevice->m_orientation);
+            	m_table->m_settings.SaveValue(Settings::PlayerVR, "TableX"s, m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablex);
+            	m_table->m_settings.SaveValue(Settings::PlayerVR, "TableY"s, m_player->m_pin3d.m_pd3dPrimaryDevice->m_tabley);
+            	m_table->m_settings.SaveValue(Settings::PlayerVR, "TableZ"s, m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablez);
+                m_table->m_settings.SaveValue(Settings::PlayerVR, "ScaleRelative"s, m_player->m_pin3d.m_pd3dPrimaryDevice->m_scale / VPUTOCM(0.01f));
+                float width;
+                m_player->m_ptable->get_Width(&width);
+                m_table->m_settings.SaveValue(Settings::PlayerVR, "ScaleAbsolute"s, m_player->m_pin3d.m_pd3dPrimaryDevice->m_scale * width / 0.01f);
+ 	    }
+            m_tweakState[BS_Slope] = 0;
+            m_tweakState[BS_Table_O] = 0;
+            m_tweakState[BS_Table_X] = 0;
+            m_tweakState[BS_Table_Y] = 0;
+            m_tweakState[BS_Table_H] = 0;
+            m_tweakState[BS_Scaling] = 0;
+
+            if (m_tweakState[BS_NudgeStrength] == 1)
+               g_pvp->m_settings.SaveValue(Settings::Player, "NudgeStrength"s, m_player->m_NudgeShake);
+            m_tweakState[BS_NudgeStrength] = 0;
+            if (m_tweakState[BS_DigitalNudge] == 1)
+               g_pvp->m_settings.SaveValue(Settings::Player, "DigitalNudge"s, m_player->m_digital_nudge);
+            if (m_tweakState[BS_AnalogNudgeGainX] == 1)
+                g_pvp->m_settings.SaveValue(Settings::Player, "AnalogNudgeGainX"s, (float)m_player->m_AnalogNudgeGainX);
+            m_tweakState[BS_AnalogNudgeGainX] = 0;
+            if (m_tweakState[BS_AnalogNudgeGainY] == 1)
+                g_pvp->m_settings.SaveValue(Settings::Player, "AnalogNudgeGainY"s, (float)m_player->m_AnalogNudgeGainY);
+            m_tweakState[BS_AnalogNudgeGainY] = 0;
+            if (m_tweakState[BS_AccelGainX] == 1)
+                g_pvp->m_settings.SaveValue(Settings::Player, "PBWAccelGainX"s, m_player->m_ptable->m_tblAccelAmp.x * 100);
+            m_tweakState[BS_AccelGainX] = 0;
+            if (m_tweakState[BS_AccelGainY] == 1)
+                g_pvp->m_settings.SaveValue(Settings::Player, "PBWAccelGainY"s, m_player->m_ptable->m_tblAccelAmp.y * 100);
+            m_tweakState[BS_AccelGainY] = 0;
+            if (m_tweakState[BS_AccelMaxX] == 1)
+                g_pvp->m_settings.SaveValue(Settings::Player, "PBWAccelMaxX"s, m_player->m_ptable->m_tblAccelMax.x * 100/JOYRANGEMX);
+            m_tweakState[BS_AccelMaxX] = 0;
+            if (m_tweakState[BS_AccelMaxY] == 1)
+                g_pvp->m_settings.SaveValue(Settings::Player, "PBWAccelMaxY"s, m_player->m_ptable->m_tblAccelMax.y * 100 / JOYRANGEMX);
+            m_tweakState[BS_AccelMaxY] = 0;
+            if (m_tweakState[BS_Refraction] == 1)
+              m_table->m_settings.SaveValue(Settings::Player, "Performance"s, m_player->m_ptable->m_refraction);
+            m_tweakState[BS_Refraction] = 0;
+            if (m_tweakState[BS_Passthrough] == 1)
+               m_table->m_settings.SaveValue(Settings::PlayerVR, "UsePassthroughColor"s, m_player->m_Passthrough);
+            m_tweakState[BS_Passthrough] = 0;
+            if (m_tweakState[BS_PassthroughDepth] == 1)
+               m_table->m_settings.SaveValue(Settings::PlayerVR, "PassthroughDepth"s, m_player->m_PassthroughDepth);
+            m_tweakState[BS_PassthroughDepth] = 0;
+
+            #endif
          }
          if (m_table->m_szFileName.empty() || !FileExists(m_table->m_szFileName))
          {
@@ -1561,6 +1771,29 @@ void LiveUI::OnTweakModeEvent(const int keyEvent, const int keycode)
             PushNotification("Table options reset to default values"s, 5000);
             m_VRTweakUI_X = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TweakUI_X"s, 450);
             m_VRTweakUI_Y = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TweakUI_Y"s, 300);
+#ifdef ENABLE_VR
+            m_player->m_pin3d.m_pd3dPrimaryDevice->m_scale = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "ScaleRelative"s, 0.f) * VPUTOCM(0.01f);
+            m_player->m_pin3d.m_pd3dPrimaryDevice->InitVR();
+            m_player->m_pin3d.m_pd3dPrimaryDevice->recenterTable();
+            m_player->m_pin3d.m_pd3dPrimaryDevice->m_slope = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "Slope"s, 0.f);
+            m_player->m_pin3d.m_pd3dPrimaryDevice->m_orientation = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "Orientation"s, 0.f);
+            m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablex = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TableX"s, 0.f);
+            m_player->m_pin3d.m_pd3dPrimaryDevice->m_tabley = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TableY"s, 0.f);
+            m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablez = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "TableZ"s, 0.f);
+            m_player->m_NudgeShake           = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "NudgeStrength"s, 0.f);
+            m_player->m_digital_nudge        = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "DigitalNudge"s, 0.f);
+            m_player->m_AnalogNudgeGainX     = (int)g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "AnalogNudgeGainX"s, 0.f);
+            m_player->m_AnalogNudgeGainY     = (int)g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "AnalogNudgeGainY"s, 0.f);
+            m_player->m_ptable->m_tblAccelAmp.x = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "PBWAccelGainX"s, 0.f) / 100;
+            m_player->m_ptable->m_tblAccelAmp.y = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "PBWAccelGainY"s, 0.f) / 100;
+            m_player->AccelMaxX              = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "PBWAccelMaxX"s, 0.f);
+            m_player->AccelMaxY              = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "PBWAccelMaxY"s, 0.f);
+            m_player->m_maxReflectionMode    = m_ReflectionMode_init;
+            m_player->m_ptable->m_playfieldReflectionStrength = m_ReflectionStrength_init;
+            m_player->m_ptable->m_refraction = g_pvp->m_settings.LoadValueWithDefault(Settings::Player, "Performance"s, 0);
+            m_player->m_Passthrough          = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "UsePassthroughColor"s, False);
+            m_player->m_PassthroughDepth     = g_pvp->m_settings.LoadValueWithDefault(Settings::PlayerVR, "PassthroughDepth"s, False);
+#endif
          }
          else if (m_activeTweakPage == TP_PointOfView)
          {
@@ -1814,6 +2047,29 @@ void LiveUI::UpdateTweakModeUI()
 
          case BS_TweakUI_X: CM_ROW(setting, "TweakUI_X: ", "%d", m_VRTweakUI_X, ""); break;
          case BS_TweakUI_Y: CM_ROW(setting, "TweakUI_Y: ", "%d", m_VRTweakUI_Y, ""); break;
+#ifdef ENABLE_VR
+//       case BS_Scaling: CM_ROW(setting, "Scale: ", "%.1f", m_player->m_pin3d.m_pd3dPrimaryDevice->m_scale * table->GetTableWidth() / 0.01f, ""); break;
+         case BS_Scaling: CM_ROW(setting, "Scale: ", "%.2f", m_player->m_pin3d.m_pd3dPrimaryDevice->m_scale / VPUTOCM(0.01f), ""); break;
+         case BS_Slope:   CM_ROW(setting, "Slope: ", "%.1f", m_player->m_pin3d.m_pd3dPrimaryDevice->m_slope, ""); break;
+         case BS_Table_O: CM_ROW(setting, "Orientation: ", "%.1f", m_player->m_pin3d.m_pd3dPrimaryDevice->m_orientation, ""); break;
+         case BS_Table_X: CM_ROW(setting, "Table X: ", "%.1f", m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablex, ""); break;
+         case BS_Table_Y: CM_ROW(setting, "Table Y: ", "%.1f", m_player->m_pin3d.m_pd3dPrimaryDevice->m_tabley, ""); break;
+         case BS_Table_H: CM_ROW(setting, "Table Z: ", "%.1f", m_player->m_pin3d.m_pd3dPrimaryDevice->m_tablez, ""); break;
+         case BS_NudgeStrength: CM_ROW(setting, "VisualNudgeStrength: ", "%.4f", m_player->m_NudgeShake, ""); break;
+         case BS_DigitalNudge: CM_ROW(setting, "DigitalNudge: ", "%.2f", m_player->m_digital_nudge, ""); break;
+         case BS_AnalogNudgeGainX: CM_ROW(setting, "VisualAnalogNudgeGain X: ", "%d", (int) m_player->m_AnalogNudgeGainX, ""); break;
+         case BS_AnalogNudgeGainY: CM_ROW(setting, "VisualAnalogNudgeGain Y: ", "%d", (int) m_player->m_AnalogNudgeGainY, ""); break;
+         case BS_AccelGainX: CM_ROW(setting, "AnalogNudge X-Gain: ", "%.1f", m_player->m_ptable->m_tblAccelAmp.x * 100, "%"); break;
+         case BS_AccelGainY: CM_ROW(setting, "AnalogNudge Y-Gain: ", "%.1f", m_player->m_ptable->m_tblAccelAmp.y * 100, "%"); break;
+         case BS_AccelMaxX: CM_ROW(setting, "AnalogNudge X-Max: ", "%.1f", m_player->AccelMaxX, ""); break;
+         case BS_AccelMaxY: CM_ROW(setting, "AnalogNudge Y-Max: ", "%.1f", m_player->AccelMaxY, ""); break;
+         case BS_Refraction: CM_ROW(setting, "Performance Mode: ", "%d", m_player->m_ptable->m_refraction, ""); break;
+         case BS_ReflectionMode: CM_ROW(setting, "ReflectionMode: ", "%d", m_player->m_maxReflectionMode, ""); break;
+         case BS_ReflectionStrength: CM_ROW(setting, "ReflectionStrength: ", "%.1f", m_player->m_ptable->m_playfieldReflectionStrength * 100, "%"); break;
+         case BS_Passthrough: CM_ROW(setting, "Passthrough: ", "%s", m_player->m_Passthrough ? "On" : "Off", ""); break;
+         case BS_PassthroughDepth: CM_ROW(setting, "PassthroughDepth: ", "%.3f", m_player->m_PassthroughDepth, ""); break;
+         case BS_FocusLock: CM_ROW(setting, "Focus Lock: ", "%s", m_player->m_focusLock ? "On" : "Off", ""); break;
+#endif
          }
          if (highlight)
             ImGui::PopStyleColor();

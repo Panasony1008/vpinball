@@ -323,6 +323,8 @@ public:
    PinTable();
    virtual ~PinTable();
 
+   int m_refraction;
+
    void ClearForOverwrite() final;
    void InitBuiltinTable(const size_t tableId);
    void InitTablePostLoad();

@@ -21,7 +21,6 @@ void StopCaptures() { g_ExtCaptureManager.Stop(); }
 bool HasDMDCapture() { return g_ExtCaptureManager.GetState("DMD"s) == ExtCaptureManager::CaptureState::CS_Capturing; }
 bool HasPUPCapture() { return g_ExtCaptureManager.GetState("Backglass"s) == ExtCaptureManager::CaptureState::CS_Capturing; }
 
-
 #include <thread>
 
 ExtCaptureManager::CaptureState ExtCaptureManager::GetState(const string& name) const
@@ -32,8 +31,31 @@ ExtCaptureManager::CaptureState ExtCaptureManager::GetState(const string& name) 
    return CS_Undeclared;
 }
 
+int m_CaptureBackglass_Display;
+int m_CaptureBackglass_W;
+int m_CaptureBackglass_H;
+int m_CaptureBackglass_X;
+int m_CaptureBackglass_Y;
+int m_CaptureDMD_Display;
+int m_CaptureDMD_W;
+int m_CaptureDMD_H;
+int m_CaptureDMD_X;
+int m_CaptureDMD_Y;
+
 void ExtCaptureManager::StartCapture(const string& name, BaseTexture** targetTexture, const vector<string>& windowlist)
 {
+   m_CaptureBackglass_Display = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureBackglass_Display"s, -1);
+   m_CaptureBackglass_W = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureBackglass_W"s, 0);
+   m_CaptureBackglass_H = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureBackglass_H"s, 0);
+   m_CaptureBackglass_X = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureBackglass_X"s, 0);
+   m_CaptureBackglass_Y = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureBackglass_Y"s, 0);
+
+   m_CaptureDMD_Display = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureDMD_Display"s, -1);
+   m_CaptureDMD_W = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureDMD_W"s, 0);
+   m_CaptureDMD_H = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureDMD_H"s, 0);
+   m_CaptureDMD_X = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureDMD_X"s, 0);
+   m_CaptureDMD_Y = g_pplayer->m_ptable->m_settings.LoadValueWithDefault(Settings::PlayerVR, "CaptureDMD_Y"s, 0);
+   
    m_captureMutex.lock();
    Capture* const capture = new Capture();
    m_captures.push_back(capture);
@@ -150,13 +172,28 @@ void ExtCaptureManager::UpdateThread()
                continue;
 
             // Find the DXGI output (per monitor) and associated DX11 device (per adapter) this window rely on.
-            DXGIRegistry::Output* output = g_DXGIRegistry.GetForWindow(capture->m_window);
+
+            DXGIRegistry::Output* output;
+            if (capture->m_name == "Backglass" && m_CaptureBackglass_Display > -1)
+            {
+               output = g_DXGIRegistry.GetByIndex(m_CaptureBackglass_Display);
+            }
+            else if (capture->m_name == "DMD" && m_CaptureDMD_Display > -1)
+               {
+               output = g_DXGIRegistry.GetByIndex(m_CaptureDMD_Display);
+            }
+            else
+            {
+               output = g_DXGIRegistry.GetForWindow(capture->m_window);
+            }
+
             if (output == nullptr)
             {
                capture->m_state = CS_Failure;
                PLOGE << "Failed to get DXGI output for '" << capture->m_name << "' capture";
                continue;
             }
+
             DXGIRegistry::Device* device = g_DXGIRegistry.GetDevice(output->m_Adapter);
             if (device == nullptr)
             {
@@ -278,8 +315,24 @@ void ExtCaptureManager::UpdateThread()
                      capture->m_height = inputRect.bottom - inputRect.top;
                      capture->m_dispLeft = clamp(inputRect.left - duplication->m_output->m_OutputDesc.DesktopCoordinates.left, 0l, outWidth - capture->m_width);
                      capture->m_dispTop = clamp(inputRect.top - duplication->m_output->m_OutputDesc.DesktopCoordinates.top, 0l, outHeight - capture->m_height);
+                     if (capture->m_name == "Backglass" && m_CaptureBackglass_W > 0)
+                     {
+                        capture->m_width = m_CaptureBackglass_W;
+                        capture->m_height = m_CaptureBackglass_H;
+                        capture->m_dispLeft = m_CaptureBackglass_X;
+                        capture->m_dispTop = m_CaptureBackglass_Y;
+                     }
+                     if (capture->m_name == "DMD" && m_CaptureDMD_W > 0)
+                     {
+                        capture->m_width = m_CaptureDMD_W;
+                        capture->m_height = m_CaptureDMD_H;
+                        capture->m_dispLeft = m_CaptureDMD_X;
+                        capture->m_dispTop = m_CaptureDMD_Y;
+                     }
+
                      if (oldWidth != capture->m_width || oldHeight != capture->m_height)
                         capture->m_state = CS_Texture;
+                                              
                      srcBox.left = capture->m_dispLeft;
                      srcBox.right = capture->m_dispLeft + capture->m_width;
                      srcBox.top = capture->m_dispTop;
